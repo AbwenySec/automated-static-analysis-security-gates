@@ -1,0 +1,45 @@
+name: AbwenySec Institutional Security Gate
+on:
+push:
+branches: [ "main" ]
+pull_request:
+branches: [ "main" ]
+
+permissions:
+contents: read
+security-events: write
+
+jobs:
+static-analysis-and-invariants:
+name: Enforce Zero-Vulnerability Security Gate
+runs-on: ubuntu-latest
+
+steps:
+- name: Checkout Hardened Repository
+uses: actions/checkout@v4
+with:
+submodules: recursive
+
+- name: Set Up Python Environment
+uses: actions/setup-python@v5
+with:
+python-version: "3.11"
+
+- name: Install Slither Static Analyzer
+run: |
+python -m pip install --upgrade pip
+pip install slither-analyzer
+
+- name: Install Foundry Verification Toolchain
+uses: foundry-rs/foundry-toolchain@v1
+with:
+version: nightly
+
+- name: Execute Strict Build & Compiler Checks
+run: forge build --sizes --force
+
+- name: Run Slither Static Analysis (Fail on High/Medium)
+run: slither . --fail-high --fail-medium --exclude-dependencies
+
+- name: Execute Stateful Invariant Fuzzing Suite
+run: forge test --fuzz-runs 10000 -vvv
